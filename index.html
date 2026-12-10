@@ -140,6 +140,105 @@
 
         input[type="file"] { display: none; }
 
+        /* Lyrics panel（左侧，从左上延伸到摄像头上方） */
+        #lyrics-panel {
+            position: absolute;
+            left: 30px;
+            top: 30px;
+            bottom: 255px;             /* 避开左下角摄像头（210 高 + 间距） */
+            width: 320px;
+            z-index: 40;
+            display: flex;
+            flex-direction: column;
+            background: rgba(15, 15, 18, 0.55);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            border-radius: 6px;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 0 24px rgba(0,0,0,0.55);
+            overflow: hidden;
+        }
+        #lyrics-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+            flex: 0 0 auto;
+        }
+        .lyric-title {
+            color: #f5e6b0;
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+        #lyrics-toggle {
+            background: transparent;
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            color: #d4af37;
+            width: 22px; height: 22px;
+            cursor: pointer;
+            font-size: 13px;
+            line-height: 1;
+            border-radius: 3px;
+            transition: all 0.3s;
+        }
+        #lyrics-toggle:hover { background: #d4af37; color: #000; }
+        #lyrics-viewport {
+            position: relative;
+            flex: 1 1 auto;
+            overflow: hidden;
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%);
+        }
+        #lyrics-list {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            transform: translateY(0);
+            transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+            will-change: transform;
+        }
+        .lyric-line {
+            text-align: center;
+            padding: 11px 18px;
+            font-size: 13px;
+            line-height: 1.4;
+            letter-spacing: 1px;
+            color: rgba(212, 175, 55, 0.42);
+            transform: scale(0.84);
+            opacity: 0.75;
+            transition: color 0.4s ease, transform 0.4s ease, text-shadow 0.4s ease, opacity 0.4s ease, font-size 0.4s ease;
+        }
+        .lyric-line.active {
+            color: #ffd966;
+            font-size: 19px;
+            font-weight: 700;
+            transform: scale(1.12);
+            text-shadow: 0 0 14px rgba(255, 217, 102, 0.85), 0 0 30px rgba(255, 217, 102, 0.4);
+            opacity: 1;
+        }
+        #lyrics-name {
+            color: rgba(212, 175, 55, 0.55);
+            font-size: 9px;
+            letter-spacing: 1px;
+            padding: 7px 14px;
+            flex: 0 0 auto;
+            border-top: 1px solid rgba(212, 175, 55, 0.18);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #lyrics-panel.collapsed { bottom: auto; height: 44px; }
+        #lyrics-panel.collapsed #lyrics-viewport,
+        #lyrics-panel.collapsed #lyrics-name,
+        #lyrics-panel.collapsed .lyric-title { display: none; }
+        @media (max-width: 768px) {
+            #lyrics-panel { left: 12px; top: 12px; width: calc(100vw - 24px); bottom: 205px; }
+            .lyric-line { font-size: 12px; padding: 9px 14px; }
+            .lyric-line.active { font-size: 17px; }
+        }
+
         /* Webcam feedback */
         #webcam-wrapper {
             position: absolute; 
@@ -420,12 +519,27 @@
                     <input type="file" id="music-input" accept="audio/*">
                 </label>
                 <button class="upload-btn" id="music-btn" disabled>播放音乐</button>
+                <label class="upload-btn">
+                    选择歌词
+                    <input type="file" id="lyric-input" accept=".lrc,.txt,text/plain">
+                </label>
                 <button class="upload-btn" id="fullscreen-btn">全屏</button>
             </div>
             <div class="hint-text" id="music-name">未选择音乐</div>
             <div class="hint-text" id="photo-count-hint">用“选择文件夹”一次加载全部照片</div>
             <div class="hint-text" style="opacity: 0.7; font-size: 8px;">或把照片放在“./images/”里（1.jpg - 30.jpg）</div>
         </div>
+    </div>
+
+    <div id="lyrics-panel">
+        <div id="lyrics-header">
+            <div class="lyric-title">歌词 Lyrics</div>
+            <button id="lyrics-toggle" title="收起 / 展开">−</button>
+        </div>
+        <div id="lyrics-viewport">
+            <div id="lyrics-list"></div>
+        </div>
+        <div id="lyrics-name">默认示例歌词 · 可上传 .lrc 精确同步</div>
     </div>
 
     <div id="webcam-wrapper">
@@ -557,6 +671,7 @@
             setupPostProcessing();
             setupEvents();
             renderSaveList();
+            renderLyrics();
             initMediaPipe().catch(() => {});
             startCameraSimple();
             
@@ -1410,6 +1525,109 @@
             }
         }
 
+        // ===== 歌词系统：LRC 解析 + 时间同步 + 当前句放大流动 =====
+        const DEFAULT_LYRICS = [
+            { time: 0, text: '♪ 圣诞序曲 · 静候佳音 ♪' },
+            { time: 3, text: 'Jingle bells, jingle bells' },
+            { time: 6, text: 'Jingle all the way' },
+            { time: 9, text: 'Oh what fun it is to ride' },
+            { time: 12.5, text: 'In a one-horse open sleigh' },
+            { time: 16, text: '铃儿响叮当，铃儿响叮当' },
+            { time: 19.5, text: '铃声多响亮' },
+            { time: 22.5, text: '今晚滑雪真快乐' },
+            { time: 26, text: '我们坐在雪橇上' },
+            { time: 29.5, text: 'Merry Christmas, everyone' },
+            { time: 33, text: '♪ 愿星光与你同在 ♪' }
+        ];
+        let lyricsData = DEFAULT_LYRICS.slice();
+        let activeLyricIndex = -1;
+
+        function parseLRC(raw) {
+            const out = [];
+            const tagRe = /\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+            raw.split(/\r?\n/).forEach(line => {
+                if (!line.trim()) return;
+                const matches = Array.from(line.matchAll(tagRe));
+                if (!matches.length) return;
+                const text = line.replace(tagRe, '').trim();
+                matches.forEach(m => {
+                    const min = parseInt(m[1], 10);
+                    const sec = parseInt(m[2], 10);
+                    const fracRaw = m[3] || '0';
+                    // 两位按百分秒、三位按毫秒
+                    const frac = fracRaw.length === 3
+                        ? parseInt(fracRaw, 10) / 1000
+                        : parseInt(fracRaw, 10) / 100;
+                    if (text) out.push({ time: min * 60 + sec + frac, text });
+                });
+            });
+            out.sort((a, b) => a.time - b.time);
+            return out;
+        }
+
+        function renderLyrics() {
+            const list = document.getElementById('lyrics-list');
+            if (!list) return;
+            list.innerHTML = '';
+            lyricsData.forEach((item, i) => {
+                const div = document.createElement('div');
+                div.className = 'lyric-line';
+                div.dataset.index = i;
+                div.innerText = item.text;
+                list.appendChild(div);
+            });
+            activeLyricIndex = -1;
+            list.style.transform = 'translateY(0)';
+        }
+
+        function handleLyricUpload(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const parsed = parseLRC(String(ev.target.result || ''));
+                if (!parsed.length) {
+                    alert('未解析到带时间戳的歌词，请确认是标准 .lrc 文件（含 [mm:ss] 标记）');
+                    return;
+                }
+                lyricsData = parsed;
+                renderLyrics();
+                const nameEl = document.getElementById('lyrics-name');
+                if (nameEl) nameEl.innerText = '歌词：' + file.name;
+            };
+            reader.readAsText(file, 'utf-8');
+            e.target.value = '';
+        }
+
+        function findLyricIndex(t) {
+            let lo = 0, hi = lyricsData.length - 1, ans = -1;
+            while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                if (lyricsData[mid].time <= t) { ans = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            return ans;
+        }
+
+        function updateLyrics(currentTime) {
+            if (!lyricsData.length) return;
+            const idx = findLyricIndex(currentTime);
+            if (idx === activeLyricIndex) return;
+            activeLyricIndex = idx;
+            const list = document.getElementById('lyrics-list');
+            const lines = list ? list.children : [];
+            for (let i = 0; i < lines.length; i++) {
+                lines[i].classList.toggle('active', i === idx);
+            }
+            if (idx >= 0 && lines[idx]) {
+                const line = lines[idx];
+                // list 以 top:50% 为基准，上移当前行中心使其对齐视口中心
+                list.style.transform = 'translateY(' + (-(line.offsetTop + line.offsetHeight / 2)) + 'px)';
+            } else {
+                list.style.transform = 'translateY(0)';
+            }
+        }
+
         function handleImageUpload(e) {
             const allFiles = Array.from(e.target.files || []);
             const images = allFiles.filter(f => f.type.startsWith('image/'));
@@ -1604,6 +1822,24 @@
             document.getElementById('file-input').addEventListener('change', handleImageUpload);
             document.getElementById('music-input').addEventListener('change', handleMusicUpload);
             document.getElementById('music-btn').addEventListener('click', toggleMusic);
+            document.getElementById('lyric-input').addEventListener('change', handleLyricUpload);
+
+            // 歌词面板折叠 / 展开
+            const lyricsToggle = document.getElementById('lyrics-toggle');
+            const lyricsPanel = document.getElementById('lyrics-panel');
+            if (lyricsToggle) lyricsToggle.addEventListener('click', () => {
+                const collapsed = lyricsPanel.classList.toggle('collapsed');
+                lyricsToggle.innerText = collapsed ? '+' : '−';
+            });
+
+            // 空格键：播放 / 暂停音乐（输入框、下拉、文本域内不拦截，避免影响打字）
+            window.addEventListener('keydown', (e) => {
+                if (e.code !== 'Space' && e.key !== ' ') return;
+                const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+                if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+                e.preventDefault();
+                toggleMusic();
+            });
             document.getElementById('folder-input').addEventListener('change', handleImageUpload);
             const retryBtn = document.getElementById('retry-camera-btn');
             if (retryBtn) retryBtn.addEventListener('click', () => {
@@ -1744,6 +1980,10 @@
                 textPointSystem.visible = (STATE.mode === 'TEXT');
                 if (STATE.mode === 'TEXT') updateTextFlow(dt);
             }
+
+            // 歌词：按背景音乐当前时间同步，当前句放大并平滑流动
+            const bgm = document.getElementById('bg-music');
+            if (bgm && bgm.src) updateLyrics(bgm.currentTime);
 
             composer.render();
         }
