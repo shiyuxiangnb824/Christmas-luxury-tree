@@ -45,7 +45,7 @@
         .spinner {
             width: 40px; height: 40px; border: 1px solid rgba(212, 175, 55, 0.2); 
             border-top: 1px solid #d4af37; border-radius: 50%; 
-            animation: spin 1s linear infinite;
+            animation: spin 1s线性 infinite;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
@@ -484,7 +484,7 @@
             particles: {
                 count: 1500,     
                 dustCount: 1200, 
-                snowCount: 600, // 新增：雪花数量
+                snowCount: 600, // 雪花数量
                 treeHeight: 24,  
                 treeRadius: 8    
             },
@@ -536,7 +536,7 @@
         let photoEntries = [];
         let handLandmarker, video;
         let caneTexture; 
-        let snowSystem; // 新增：雪花系统
+        let snowSystem; // 雪花系统
         let textPointSystem; // 粒子文字虚拟点云（THREE.Points）
         let textPointMaterial;
         let textTargetPositions; // 文字目标点（流动终点）
@@ -552,7 +552,7 @@
             createTextPointSystem(); // 粒子文字虚拟点云
             createParticles(); 
             createDust();
-            createSnow(); // 新增：创建雪花
+            createSnow(); // 创建雪花
             loadPredefinedImages();
             setupPostProcessing();
             setupEvents();
@@ -726,7 +726,7 @@
             scene.add(textPointSystem); // 挂在场景顶层，不受 mainGroup 旋转影响
         }
 
-        // --- 新增：雪花系统 ---
+        // --- 雪花系统 ---
         function createSnow() {
             const geometry = new THREE.BufferGeometry();
             const vertices = [];
@@ -1518,6 +1518,7 @@
                 lastVideoTime = video.currentTime;
                 if (handLandmarker) {
                     const result = handLandmarker.detectForVideo(video, performance.now());
+                    processGestures(result);
                 }
             }
             requestAnimationFrame(predictWebcam);
@@ -1582,7 +1583,7 @@
                         if (photos.length) STATE.focusTarget = photos[Math.floor(Math.random()*photos.length)].mesh;
                     }
                 } else if (extensionRatio > 1.7) {
-                    // 张开：散开
+                    // 张开：散开照片
                     STATE.mode = 'SCATTER';
                     STATE.focusTarget = null;
                 }
@@ -1674,7 +1675,7 @@
             const importInput = document.getElementById('import-input');
             if (importInput) importInput.addEventListener('change', (e) => {
                 if (e.target.files && e.target.files[0]) importSaves(e.target.files[0]);
-                e.target.value = '';
+                e.target.value = ''; // 允许重复选择同一文件
             });
 
             window.addEventListener('mousemove', (e) => {
