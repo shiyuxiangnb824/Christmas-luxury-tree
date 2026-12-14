@@ -140,55 +140,28 @@
 
         input[type="file"] { display: none; }
 
-        /* Lyrics panel（左侧，从左上延伸到摄像头上方） */
+        /* Lyrics 纯背景：无边框、无容器，只显示歌词文字 */
         #lyrics-panel {
             position: absolute;
             left: 30px;
             top: 30px;
-            bottom: 255px;             /* 避开左下角摄像头（210 高 + 间距） */
-            width: 320px;
+            bottom: 255px;             /* 避开左下角摄像头 */
+            width: 340px;
             z-index: 40;
             display: flex;
             flex-direction: column;
-            background: rgba(15, 15, 18, 0.55);
-            border: 1px solid rgba(212, 175, 55, 0.45);
-            border-radius: 6px;
-            backdrop-filter: blur(6px);
-            box-shadow: 0 0 24px rgba(0,0,0,0.55);
-            overflow: hidden;
-        }
-        #lyrics-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 14px;
-            border-bottom: 1px solid rgba(212, 175, 55, 0.25);
-            flex: 0 0 auto;
-        }
-        .lyric-title {
-            color: #f5e6b0;
-            font-size: 11px;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-        }
-        #lyrics-toggle {
             background: transparent;
-            border: 1px solid rgba(212, 175, 55, 0.5);
-            color: #d4af37;
-            width: 22px; height: 22px;
-            cursor: pointer;
-            font-size: 13px;
-            line-height: 1;
-            border-radius: 3px;
-            transition: all 0.3s;
+            border: none;
+            box-shadow: none;
+            overflow: hidden;
+            pointer-events: none;       /* 纯背景，不拦截任何操作 */
         }
-        #lyrics-toggle:hover { background: #d4af37; color: #000; }
         #lyrics-viewport {
             position: relative;
             flex: 1 1 auto;
             overflow: hidden;
-            -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%);
-            mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
         }
         #lyrics-list {
             position: absolute;
@@ -201,42 +174,27 @@
         }
         .lyric-line {
             text-align: center;
-            padding: 11px 18px;
-            font-size: 13px;
-            line-height: 1.4;
+            padding: 12px 16px;
+            font-size: 14px;
+            line-height: 1.45;
             letter-spacing: 1px;
-            color: rgba(212, 175, 55, 0.42);
-            transform: scale(0.84);
-            opacity: 0.75;
+            color: rgba(255, 235, 180, 0.38);
+            transform: scale(0.86);
+            opacity: 0.8;
             transition: color 0.4s ease, transform 0.4s ease, text-shadow 0.4s ease, opacity 0.4s ease, font-size 0.4s ease;
         }
         .lyric-line.active {
             color: #ffd966;
-            font-size: 19px;
+            font-size: 21px;
             font-weight: 700;
-            transform: scale(1.12);
-            text-shadow: 0 0 14px rgba(255, 217, 102, 0.85), 0 0 30px rgba(255, 217, 102, 0.4);
+            transform: scale(1.14);
+            text-shadow: 0 0 16px rgba(255, 217, 102, 0.9), 0 0 34px rgba(255, 217, 102, 0.45);
             opacity: 1;
         }
-        #lyrics-name {
-            color: rgba(212, 175, 55, 0.55);
-            font-size: 9px;
-            letter-spacing: 1px;
-            padding: 7px 14px;
-            flex: 0 0 auto;
-            border-top: 1px solid rgba(212, 175, 55, 0.18);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        #lyrics-panel.collapsed { bottom: auto; height: 44px; }
-        #lyrics-panel.collapsed #lyrics-viewport,
-        #lyrics-panel.collapsed #lyrics-name,
-        #lyrics-panel.collapsed .lyric-title { display: none; }
         @media (max-width: 768px) {
             #lyrics-panel { left: 12px; top: 12px; width: calc(100vw - 24px); bottom: 205px; }
             .lyric-line { font-size: 12px; padding: 9px 14px; }
-            .lyric-line.active { font-size: 17px; }
+            .lyric-line.active { font-size: 18px; }
         }
 
         /* Webcam feedback */
@@ -532,14 +490,9 @@
     </div>
 
     <div id="lyrics-panel">
-        <div id="lyrics-header">
-            <div class="lyric-title">歌词 Lyrics</div>
-            <button id="lyrics-toggle" title="收起 / 展开">−</button>
-        </div>
         <div id="lyrics-viewport">
             <div id="lyrics-list"></div>
         </div>
-        <div id="lyrics-name">默认示例歌词 · 可上传 .lrc 精确同步</div>
     </div>
 
     <div id="webcam-wrapper">
@@ -1527,17 +1480,40 @@
 
         // ===== 歌词系统：LRC 解析 + 时间同步 + 当前句放大流动 =====
         const DEFAULT_LYRICS = [
-            { time: 0, text: '♪ 圣诞序曲 · 静候佳音 ♪' },
-            { time: 3, text: 'Jingle bells, jingle bells' },
-            { time: 6, text: 'Jingle all the way' },
-            { time: 9, text: 'Oh what fun it is to ride' },
-            { time: 12.5, text: 'In a one-horse open sleigh' },
-            { time: 16, text: '铃儿响叮当，铃儿响叮当' },
-            { time: 19.5, text: '铃声多响亮' },
-            { time: 22.5, text: '今晚滑雪真快乐' },
-            { time: 26, text: '我们坐在雪橇上' },
-            { time: 29.5, text: 'Merry Christmas, everyone' },
-            { time: 33, text: '♪ 愿星光与你同在 ♪' }
+            { time: 12.55, text: '细雨带风湿透黄昏的街道' },
+            { time: 18.57, text: '抹去雨水双眼无故地仰望' },
+            { time: 23.94, text: '望向孤单的晚灯' },
+            { time: 27.34, text: '是那伤感的记忆' },
+            { time: 33.53, text: '再次泛起心里无数的思念' },
+            { time: 40.08, text: '以往片刻欢笑仍挂在脸上' },
+            { time: 45.43, text: '愿你此刻可会知' },
+            { time: 48.87, text: '是我衷心的说声' },
+            { time: 54.08, text: '喜欢你 那双眼动人' },
+            { time: 60.02, text: '笑声更迷人' },
+            { time: 63.11, text: '愿再可 轻抚你' },
+            { time: 69.15, text: '那可爱面容' },
+            { time: 72.24, text: '挽手说梦话' },
+            { time: 75.36, text: '像昨天 你共我' },
+            { time: 86.04, text: '满带理想的我曾经多冲动' },
+            { time: 92.27, text: '屡怨与她相爱难有自由' },
+            { time: 97.72, text: '愿你此刻可会知' },
+            { time: 101.12, text: '是我衷心的说声' },
+            { time: 106.21, text: '喜欢你 那双眼动人' },
+            { time: 112.26, text: '笑声更迷人' },
+            { time: 115.31, text: '愿再可 轻抚你' },
+            { time: 121.41, text: '那可爱面容' },
+            { time: 124.50, text: '挽手说梦话' },
+            { time: 127.60, text: '像昨天 你共我' },
+            { time: 145.52, text: '每晚夜里自我独行' },
+            { time: 149.31, text: '随处荡 多冰冷' },
+            { time: 157.79, text: '以往为了自我挣扎' },
+            { time: 161.60, text: '从不知 她的痛苦' },
+            { time: 173.96, text: '喜欢你 那双眼动人' },
+            { time: 179.92, text: '笑声更迷人' },
+            { time: 183.02, text: '愿再可 轻抚你' },
+            { time: 188.93, text: '那可爱面容' },
+            { time: 192.23, text: '挽手说梦话' },
+            { time: 195.29, text: '像昨天 你共我' }
         ];
         let lyricsData = DEFAULT_LYRICS.slice();
         let activeLyricIndex = -1;
@@ -1592,8 +1568,6 @@
                 }
                 lyricsData = parsed;
                 renderLyrics();
-                const nameEl = document.getElementById('lyrics-name');
-                if (nameEl) nameEl.innerText = '歌词：' + file.name;
             };
             reader.readAsText(file, 'utf-8');
             e.target.value = '';
@@ -1823,14 +1797,6 @@
             document.getElementById('music-input').addEventListener('change', handleMusicUpload);
             document.getElementById('music-btn').addEventListener('click', toggleMusic);
             document.getElementById('lyric-input').addEventListener('change', handleLyricUpload);
-
-            // 歌词面板折叠 / 展开
-            const lyricsToggle = document.getElementById('lyrics-toggle');
-            const lyricsPanel = document.getElementById('lyrics-panel');
-            if (lyricsToggle) lyricsToggle.addEventListener('click', () => {
-                const collapsed = lyricsPanel.classList.toggle('collapsed');
-                lyricsToggle.innerText = collapsed ? '+' : '−';
-            });
 
             // 空格键：播放 / 暂停音乐（输入框、下拉、文本域内不拦截，避免影响打字）
             window.addEventListener('keydown', (e) => {
